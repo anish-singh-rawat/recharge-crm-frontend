@@ -183,8 +183,8 @@ export default function AdminWallet() {
         : walletApi.unfreezeWallet(userId),
     onSuccess: (_, vars) => {
       toast.success(`Wallet ${vars.frozen ? 'frozen' : 'unfrozen'}`)
-      queryClient.invalidateQueries({ queryKey: ['wallet', 'ledger'] })
-      queryClient.invalidateQueries({ queryKey: ['wallet', 'user'] })
+      queryClient.invalidateQueries({ queryKey: ['wallet'] })
+      queryClient.invalidateQueries({ queryKey: ['users'] })
       setFreezeModal(null)
       setFreezeReason('')
     },
@@ -640,7 +640,11 @@ export default function AdminWallet() {
             <div className="flex gap-2 pt-1">
               <Button size="sm" variant="success" className="flex-1" onClick={() => { setUserWalletModal(null); openModal(userWalletModal, 'credit') }}>Credit</Button>
               <Button size="sm" variant="danger" className="flex-1" onClick={() => { setUserWalletModal(null); openModal(userWalletModal, 'debit') }}>Debit</Button>
-              <Button size="sm" variant="secondary" className="flex-1" onClick={() => { setUserWalletModal(null); setFreezeModal({ userId: userWalletModal._id, frozen: true }) }}>Freeze</Button>
+              {userWallet.status === 'FROZEN' ? (
+                <Button size="sm" variant="success" className="flex-1" onClick={() => { setUserWalletModal(null); setFreezeModal({ userId: userWalletModal._id, frozen: false }) }}>Unfreeze</Button>
+              ) : (
+                <Button size="sm" variant="secondary" className="flex-1" onClick={() => { setUserWalletModal(null); setFreezeModal({ userId: userWalletModal._id, frozen: true }) }}>Freeze</Button>
+              )}
             </div>
           </div>
         )}
