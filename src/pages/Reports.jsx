@@ -63,11 +63,16 @@ export default function Reports() {
     endDate: new Date().toISOString().slice(0, 10),
   })
 
+  const cleanDateRange = {
+    ...(dateRange.startDate ? { startDate: dateRange.startDate } : {}),
+    ...(dateRange.endDate ? { endDate: dateRange.endDate } : {}),
+  }
+
   const handleExport = async (type) => {
     setExporting(true)
     try {
       let res
-      const params = { ...dateRange, limit: 100000, isExport: true }
+      const params = { ...cleanDateRange, limit: 100000, isExport: true }
       if (type === 'recharge' && statusFilter) params.status = statusFilter
       if (type === 'my-recharge' && myRechargeStatus) params.status = myRechargeStatus
 
@@ -75,7 +80,7 @@ export default function Reports() {
       else if (type === 'wallet') res = await reportsApi.exportWalletReport(params)
       else if (type === 'my-recharge') res = await reportsApi.exportMyRechargeReport(params)
       else if (type === 'my-wallet') res = await reportsApi.exportMyWalletReport(params)
-      else if (type === 'commission') res = await reportsApi.getCommissionReport(params)
+      else if (type === 'commission') res = await reportsApi.getCommissionReport(cleanDateRange)
 
       const items = res.data?.data?.items || res.data?.data?.report || res.data?.data || []
       if (!items.length) { toast.error('No data to export'); return }
@@ -89,6 +94,16 @@ export default function Reports() {
           ? [t.txnId, t.providerTxnId || '', t.user?.name || '', t.mobileNumber, t.operator?.name || '', t.circle?.name || '', t.amount, t.commission, t.status, formatDateTime(t.createdAt)]
           : [t.txnId, t.providerTxnId || '', t.mobileNumber, t.operator?.name || '', t.circle?.name || '', t.amount, t.commission, t.status, formatDateTime(t.createdAt)]
         )]
+      } else if (type === 'commission') {
+        const headers = ['Retailer Name', 'Phone', 'Role', 'Transactions', 'Total Amount', 'Total Commission']
+        rows = [headers, ...items.map((row) => [
+          row.retailer?.name || row.user?.name || row.name || '—',
+          row.retailer?.phone || row.user?.phone || row.phone || '—',
+          row.user?.role || 'retailer',
+          row.totalTransactions ?? row.transactionCount ?? 0,
+          row.totalAmount || 0,
+          row.totalCommission || 0,
+        ])]
       } else {
         const headers = type === 'wallet'
           ? ['User', 'Phone', 'Type', 'Amount', 'Balance Before', 'Balance After', 'Description', 'Date']
@@ -99,7 +114,7 @@ export default function Reports() {
         )]
       }
 
-      const filename = `rechpays_${type}_${dateRange.startDate}_to_${dateRange.endDate}.xlsx`
+      const filename = `rechpays_${type}_${dateRange.startDate || 'all'}_to_${dateRange.endDate || 'time'}.xlsx`
       exportToExcel(rows, filename)
       toast.success(`Exported ${items.length} records`)
     } catch (err) {
@@ -149,15 +164,15 @@ export default function Reports() {
   )
 
   const { data: salesReport, isLoading: salesLoading } = useQuery({
-    queryKey: ['reports', 'sales', dateRange],
-    queryFn: () => reportsApi.getSalesReport(dateRange),
+    queryKey: ['reports', 'sales', cleanDateRange],
+    queryFn: () => reportsApi.getSalesReport(cleanDateRange),
     select: (r) => r.data.data,
     enabled: ready && admin,
   })
 
   const { data: salesByDay } = useQuery({
-    queryKey: ['reports', 'sales-by-day', dateRange],
-    queryFn: () => reportsApi.getSalesByDay(dateRange),
+    queryKey: ['reports', 'sales-by-day', cleanDateRange],
+    queryFn: () => reportsApi.getSalesByDay(cleanDateRange),
     select: (r) => {
       const d = r.data.data
       if (Array.isArray(d?.report)) return d.report
@@ -169,8 +184,8 @@ export default function Reports() {
   })
 
   const { data: salesByOperator } = useQuery({
-    queryKey: ['reports', 'sales-by-operator', dateRange],
-    queryFn: () => reportsApi.getSalesByOperator(dateRange),
+    queryKey: ['reports', 'sales-by-operator', cleanDateRange],
+    queryFn: () => reportsApi.getSalesByOperator(cleanDateRange),
     select: (r) => {
       const d = r.data.data
       if (Array.isArray(d?.report)) return d.report
@@ -182,12 +197,12 @@ export default function Reports() {
   })
 
   const { data: rechargeReport, isLoading: rechargeLoading } = useQuery({
-    queryKey: ['reports', 'recharge-admin', { page: rechargePage, limit, status: statusFilter, ...dateRange }],
+    queryKey: ['reports', 'recharge-admin', { page: rechargePage, limit, status: statusFilter, ...cleanDateRange }],
     queryFn: () =>
       reportsApi.getRechargeReport({
         page: rechargePage,
         limit,
-        ...dateRange,
+        ...cleanDateRange,
         ...(statusFilter && { status: statusFilter }),
       }),
     select: (r) => r.data.data,
@@ -195,16 +210,16 @@ export default function Reports() {
   })
 
   const { data: walletReport, isLoading: walletLoading } = useQuery({
-    queryKey: ['reports', 'wallet-admin', { page: walletPage, limit, ...dateRange }],
+    queryKey: ['reports', 'wallet-admin', { page: walletPage, limit, ...cleanDateRange }],
     queryFn: () =>
-      reportsApi.getWalletReport({ page: walletPage, limit, ...dateRange }),
+      reportsApi.getWalletReport({ page: walletPage, limit, ...cleanDateRange }),
     select: (r) => r.data.data,
     enabled: ready && admin && tab === 'wallet',
   })
 
   const { data: commissionReport, isLoading: commissionLoading } = useQuery({
-    queryKey: ['reports', 'commission', dateRange],
-    queryFn: () => reportsApi.getCommissionReport(dateRange),
+    queryKey: ['reports', 'commission', cleanDateRange],
+    queryFn: () => reportsApi.getCommissionReport(cleanDateRange),
     select: (r) => {
       const d = r.data.data
       if (Array.isArray(d?.report)) return d.report
@@ -216,12 +231,12 @@ export default function Reports() {
   })
 
   const { data: myRechargeReport, isLoading: myRechargeLoading } = useQuery({
-    queryKey: ['reports', 'recharge-my', { page: myRechargePage, limit, status: myRechargeStatus, ...dateRange }],
+    queryKey: ['reports', 'recharge-my', { page: myRechargePage, limit, status: myRechargeStatus, ...cleanDateRange }],
     queryFn: () =>
       reportsApi.getMyRechargeReport({
         page: myRechargePage,
         limit,
-        ...dateRange,
+        ...cleanDateRange,
         ...(myRechargeStatus && { status: myRechargeStatus }),
       }),
     select: (r) => r.data.data,
@@ -229,12 +244,12 @@ export default function Reports() {
   })
 
   const { data: myWalletReport, isLoading: myWalletLoading } = useQuery({
-    queryKey: ['reports', 'wallet-my', { page: myWalletPage, limit, ...dateRange }],
+    queryKey: ['reports', 'wallet-my', { page: myWalletPage, limit, ...cleanDateRange }],
     queryFn: () =>
       reportsApi.getMyWalletReport({
         page: myWalletPage,
         limit,
-        ...dateRange,
+        ...cleanDateRange,
       }),
     select: (r) => r.data.data,
     enabled: ready && !admin,
@@ -244,21 +259,73 @@ export default function Reports() {
 
   const summary = salesReport?.summary || {}
 
+  const getTodayStr = () => new Date().toISOString().slice(0, 10)
+  const getDaysAgoStr = (days) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10)
+  const getMonthStartStr = () => {
+    const d = new Date()
+    return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10)
+  }
+
+  const presets = [
+    { label: 'All Time', range: { startDate: '', endDate: '' } },
+    { label: 'Today', range: { startDate: getTodayStr(), endDate: getTodayStr() } },
+    { label: 'This Month', range: { startDate: getMonthStartStr(), endDate: getTodayStr() } },
+    { label: 'Last 30 Days', range: { startDate: getDaysAgoStr(30), endDate: getTodayStr() } },
+  ]
+
+  const isPresetActive = (p) =>
+    p.range.startDate === dateRange.startDate && p.range.endDate === dateRange.endDate
+
   const DateRangePicker = (
     <div className="flex items-center gap-2 flex-wrap">
-      <input
-        type="date"
-        value={dateRange.startDate}
-        onChange={(e) => setDateRange((p) => ({ ...p, startDate: e.target.value }))}
-        className="text-sm border border-[#E2E8F0] rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-      />
-      <span className="text-[#94A3B8] text-sm">to</span>
-      <input
-        type="date"
-        value={dateRange.endDate}
-        onChange={(e) => setDateRange((p) => ({ ...p, endDate: e.target.value }))}
-        className="text-sm border border-[#E2E8F0] rounded-md px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
-      />
+      <div className="flex bg-[#F1F5F9] p-0.5 rounded-lg border border-[#E2E8F0]">
+        {presets.map((p) => {
+          const active = isPresetActive(p)
+          return (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => {
+                setDateRange(p.range)
+                setRechargePage(1)
+                setWalletPage(1)
+                setMyRechargePage(1)
+                setMyWalletPage(1)
+              }}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
+                active
+                  ? 'bg-white text-[#2563EB] shadow-sm font-semibold'
+                  : 'text-[#64748B] hover:text-[#0F172A]'
+              }`}
+            >
+              {p.label}
+            </button>
+          )
+        })}
+      </div>
+      <div className="flex items-center gap-1.5 bg-white border border-[#E2E8F0] px-2.5 py-1 rounded-lg">
+        <input
+          type="date"
+          value={dateRange.startDate}
+          onChange={(e) => {
+            setDateRange((p) => ({ ...p, startDate: e.target.value }))
+            setRechargePage(1)
+            setWalletPage(1)
+          }}
+          className="text-xs text-[#0F172A] focus:outline-none"
+        />
+        <span className="text-[#94A3B8] text-xs">to</span>
+        <input
+          type="date"
+          value={dateRange.endDate}
+          onChange={(e) => {
+            setDateRange((p) => ({ ...p, endDate: e.target.value }))
+            setRechargePage(1)
+            setWalletPage(1)
+          }}
+          className="text-xs text-[#0F172A] focus:outline-none"
+        />
+      </div>
     </div>
   )
 
@@ -584,54 +651,89 @@ export default function Reports() {
           )}
 
           {tab === 'commission' && (
-            <Card padding={false}>
-              <div className="p-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3 flex-wrap">
-                <CardHeader title="Commission Report" subtitle="Per retailer commission earned" />
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Card>
+                  <p className="text-xs text-[#94A3B8]">Total Retailers</p>
+                  <p className="text-2xl font-bold font-mono text-[#0F172A] mt-1">
+                    {commissionReport?.length || 0}
+                  </p>
+                </Card>
+                <Card>
+                  <p className="text-xs text-[#94A3B8]">Total Recharge Amount ({dateRange.startDate ? 'Selected Period' : 'All Time'})</p>
+                  <p className="text-2xl font-bold font-mono text-[#0F172A] mt-1">
+                    {formatCurrency(commissionReport?.reduce((sum, r) => sum + (r.totalAmount || 0), 0) || 0)}
+                  </p>
+                </Card>
+                <Card>
+                  <p className="text-xs text-[#94A3B8]">Total Commission Paid ({dateRange.startDate ? 'Selected Period' : 'All Time'})</p>
+                  <p className="text-2xl font-bold font-mono text-[#7C3AED] mt-1">
+                    {formatCurrency(commissionReport?.reduce((sum, r) => sum + (r.totalCommission || 0), 0) || 0)}
+                  </p>
+                </Card>
               </div>
-              {commissionLoading ? (
-                <TableSkeleton rows={8} cols={4} />
-              ) : !commissionReport?.length ? (
-                <EmptyState title="No commission data for this period" />
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
-                        {['Retailer', 'Transactions', 'Total Amount', 'Commission'].map((h) => (
-                          <th
-                            key={h}
-                            className="px-4 py-3 text-left text-xs font-medium text-[#94A3B8] uppercase tracking-wide whitespace-nowrap"
-                          >
-                            {h}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {commissionReport.map((row, i) => (
-                        <tr key={row._id || i} className="border-b border-[#E2E8F0] hover:bg-[#F8FAFC]">
-                          <td className="px-4 py-3">
-                            <p className="font-medium text-[#0F172A]">
-                              {row.retailer?.name || row.user?.name || row.name || '—'}
-                            </p>
-                            <p className="text-xs text-[#94A3B8]">
-                              {row.retailer?.phone || row.user?.phone || row.phone}
-                            </p>
-                          </td>
-                          <td className="px-4 py-3 font-mono">{row.totalTransactions ?? '—'}</td>
-                          <td className="px-4 py-3 font-mono font-medium text-[#0F172A]">
-                            {formatCurrency(row.totalAmount)}
-                          </td>
-                          <td className="px-4 py-3 font-mono font-semibold text-[#7C3AED]">
-                            {formatCurrency(row.totalCommission)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+
+              <Card padding={false}>
+                <div className="p-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3 flex-wrap">
+                  <CardHeader
+                    title="Commission Report"
+                    subtitle={
+                      dateRange.startDate && dateRange.endDate
+                        ? `Per retailer commission earned (${dateRange.startDate} to ${dateRange.endDate})`
+                        : 'Per retailer commission earned (All Time / Lifetime)'
+                    }
+                  />
+                  <div className="flex items-center gap-2">
+                    <ExportButton type="commission" />
+                  </div>
                 </div>
-              )}
-            </Card>
+                {commissionLoading ? (
+                  <TableSkeleton rows={8} cols={4} />
+                ) : !commissionReport?.length ? (
+                  <EmptyState title="No commission data for this period" />
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC]">
+                          {['Retailer', 'Transactions', 'Total Amount', 'Commission'].map((h) => (
+                            <th
+                              key={h}
+                              className="px-4 py-3 text-left text-xs font-medium text-[#94A3B8] uppercase tracking-wide whitespace-nowrap"
+                            >
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {commissionReport.map((row, i) => (
+                          <tr key={row._id || i} className="border-b border-[#E2E8F0] hover:bg-[#F8FAFC]">
+                            <td className="px-4 py-3">
+                              <p className="font-medium text-[#0F172A]">
+                                {row.retailer?.name || row.user?.name || row.name || '—'}
+                              </p>
+                              <p className="text-xs text-[#94A3B8]">
+                                {row.retailer?.phone || row.user?.phone || row.phone}
+                              </p>
+                            </td>
+                            <td className="px-4 py-3 font-mono font-medium">
+                              {formatNumber(row.totalTransactions ?? row.transactionCount ?? 0)}
+                            </td>
+                            <td className="px-4 py-3 font-mono font-medium text-[#0F172A]">
+                              {formatCurrency(row.totalAmount)}
+                            </td>
+                            <td className="px-4 py-3 font-mono font-semibold text-[#7C3AED]">
+                              {formatCurrency(row.totalCommission)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            </div>
           )}
         </>
       ) : (

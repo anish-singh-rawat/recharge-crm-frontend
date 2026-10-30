@@ -81,7 +81,10 @@ export default function Wallet() {
               <ArrowUpCircle size={20} className="text-[#16A34A]" />
             </div>
             <div>
-              <p className="text-xs text-[#94A3B8]">Total Credit</p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs text-[#94A3B8]">Total Credit</p>
+                <span className="text-[10px] bg-[#DCFCE7] text-[#16A34A] px-1.5 py-0.2 rounded font-medium">All Time</span>
+              </div>
               <p className="text-xl font-bold font-mono text-[#0F172A]">
                 {formatCurrency(wallet?.totalCredited || wallet?.totalCredit || 0)}
               </p>
@@ -95,7 +98,10 @@ export default function Wallet() {
               <ArrowDownCircle size={20} className="text-[#DC2626]" />
             </div>
             <div>
-              <p className="text-xs text-[#94A3B8]">Total Debit</p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs text-[#94A3B8]">Total Debit</p>
+                <span className="text-[10px] bg-[#FEE2E2] text-[#DC2626] px-1.5 py-0.2 rounded font-medium">All Time</span>
+              </div>
               <p className="text-xl font-bold font-mono text-[#0F172A]">
                 {formatCurrency(wallet?.totalDebited || wallet?.totalDebit || 0)}
               </p>
@@ -109,7 +115,10 @@ export default function Wallet() {
               <Gift size={20} className="text-[#7C3AED]" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs text-[#94A3B8]">Total Commission</p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs text-[#94A3B8]">Total Commission</p>
+                <span className="text-[10px] bg-[#EDE9FE] text-[#7C3AED] px-1.5 py-0.2 rounded font-medium">All Time</span>
+              </div>
               <p className="text-xl font-bold font-mono text-[#0F172A]">
                 {formatCurrency(commission?.totalCommission || 0)}
               </p>

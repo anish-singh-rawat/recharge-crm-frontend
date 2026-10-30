@@ -612,7 +612,7 @@ export default function AdminWallet() {
       <Modal open={!!userWalletModal} onClose={() => setUserWalletModal(null)} title={`${userWalletModal?.name}'s Wallet`} size="md">
         {userWallet && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="p-3 bg-[#F8FAFC] rounded-lg">
                 <p className="text-xs text-[#94A3B8]">Balance</p>
                 <p className="text-xl font-bold font-mono text-[#0F172A] mt-0.5">{formatCurrency(userWallet.balance)}</p>
@@ -620,6 +620,18 @@ export default function AdminWallet() {
               <div className="p-3 bg-[#F8FAFC] rounded-lg">
                 <p className="text-xs text-[#94A3B8]">Status</p>
                 <div className="mt-1"><StatusBadge status={userWallet.status || 'ACTIVE'} /></div>
+              </div>
+              <div className="p-3 bg-[#EDE9FE] rounded-lg">
+                <p className="text-xs text-[#7C3AED] font-medium">All Time Commission</p>
+                <p className="text-xl font-bold font-mono text-[#7C3AED] mt-0.5">{formatCurrency(userWallet.totalCommission || userWallet.commission?.totalCommission || 0)}</p>
+              </div>
+              <div className="p-3 bg-[#DCFCE7] rounded-lg">
+                <p className="text-xs text-[#16A34A] font-medium">Total Credited (All Time)</p>
+                <p className="text-base font-bold font-mono text-[#16A34A] mt-0.5">{formatCurrency(userWallet.totalCredited || 0)}</p>
+              </div>
+              <div className="p-3 bg-[#FEE2E2] rounded-lg col-span-2 sm:col-span-2">
+                <p className="text-xs text-[#DC2626] font-medium">Total Debited (All Time)</p>
+                <p className="text-base font-bold font-mono text-[#DC2626] mt-0.5">{formatCurrency(userWallet.totalDebited || 0)}</p>
               </div>
             </div>
             {userStatement?.items?.length > 0 && (
