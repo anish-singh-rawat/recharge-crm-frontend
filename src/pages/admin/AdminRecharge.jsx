@@ -148,9 +148,19 @@ export default function AdminRecharge() {
                       <td className="px-4 py-3 font-mono text-xs text-[#475569]">{txn.txnId?.slice(-10)}</td>
                       <td className="px-4 py-3 font-mono text-xs text-[#0891B2]">{txn.providerTxnId || '—'}</td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${txn.usedProvider === 'realrobo' ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#DBEAFE] text-[#2563EB]'}`}>
-                          {txn.usedProvider === 'realrobo' ? 'RealRobo' : 'MRobotics'}
-                        </span>
+                        {txn.usedProvider === 'realrobo' ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#DCFCE7] text-[#16A34A]">
+                            RealRobo
+                          </span>
+                        ) : txn.usedProvider === 'mrobotics' ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#DBEAFE] text-[#2563EB]">
+                            MRobotics
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F1F5F9] text-[#64748B]">
+                            —
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <p className="font-medium text-[#0F172A]">{txn.user?.name || '—'}</p>
@@ -173,12 +183,12 @@ export default function AdminRecharge() {
                               <RefreshCw size={14} />
                             </button>
                           )}
-                          {/* Sync Status — visible for FAILED/PENDING RealRobo txns */}
-                          {['FAILED', 'PENDING', 'PROCESSING'].includes(txn.status) && txn.usedProvider === 'realrobo' && (
+                          {/* Sync Status — visible for FAILED/PENDING/PROCESSING txns */}
+                          {['FAILED', 'PENDING', 'PROCESSING'].includes(txn.status) && (
                             <button
                               onClick={() => setSyncConfirmModal(txn)}
                               className="p-1.5 rounded hover:bg-[#F0FDF4] text-[#16A34A] transition-colors"
-                              title="Sync Status from RealRobo"
+                              title="Sync Live Status from Provider"
                             >
                               <Zap size={14} />
                             </button>
@@ -337,7 +347,7 @@ export default function AdminRecharge() {
       <Modal
         open={!!syncConfirmModal}
         onClose={() => setSyncConfirmModal(null)}
-        title="Sync Status with RealRobo"
+        title="Sync Status with Provider"
         size="md"
       >
         {syncConfirmModal && (
@@ -347,7 +357,7 @@ export default function AdminRecharge() {
               <div className="text-xs text-[#166534] space-y-1">
                 <p className="font-semibold text-sm text-[#14532D]">Live Provider Verification</p>
                 <p>
-                  This will query RealRobo's servers directly using Request ID <span className="font-mono font-medium">({syncConfirmModal.txnId})</span> to check the actual live status of this recharge.
+                  This will query the provider&apos;s servers directly using Request ID <span className="font-mono font-medium">({syncConfirmModal.txnId})</span> to check the actual live status of this recharge.
                 </p>
               </div>
             </div>
@@ -374,15 +384,15 @@ export default function AdminRecharge() {
               </p>
               <ul className="list-disc pl-4 space-y-1.5 text-[#78350F]">
                 <li>
-                  System will request RealRobo for the live status of this recharge.
+                  System will request the provider for the live status of this recharge.
                 </li>
                 {syncConfirmModal.status === 'FAILED' ? (
                   <li>
-                    <strong>If status is SUCCESS on RealRobo:</strong> Status will change to <span className="text-[#16A34A] font-semibold">SUCCESS</span>. Since a refund of {formatCurrency(syncConfirmModal.amount)} was previously given to the retailer when it failed, the system will <strong>re-debit</strong> the retailer's wallet to keep accounts balanced.
+                    <strong>If status is SUCCESS on Provider:</strong> Status will change to <span className="text-[#16A34A] font-semibold">SUCCESS</span>. Since a refund of {formatCurrency(syncConfirmModal.amount)} was previously given to the retailer when it failed, the system will <strong>re-debit</strong> the retailer's wallet to keep accounts balanced.
                   </li>
                 ) : (
                   <li>
-                    <strong>If status is SUCCESS on RealRobo:</strong> Status will be marked as <span className="text-[#16A34A] font-semibold">SUCCESS</span>.
+                    <strong>If status is SUCCESS on Provider:</strong> Status will be marked as <span className="text-[#16A34A] font-semibold">SUCCESS</span>.
                   </li>
                 )}
                 <li>

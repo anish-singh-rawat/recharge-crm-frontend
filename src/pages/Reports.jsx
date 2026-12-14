@@ -535,13 +535,19 @@ export default function Reports() {
                               {txn.providerTxnId || '—'}
                             </td>
                             <td className="px-4 py-3">
-                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                txn.usedProvider === 'realrobo'
-                                  ? 'bg-[#DCFCE7] text-[#16A34A]'
-                                  : 'bg-[#DBEAFE] text-[#2563EB]'
-                              }`}>
-                                {txn.usedProvider === 'realrobo' ? 'RealRobo' : 'MRobotics'}
-                              </span>
+                              {txn.usedProvider === 'realrobo' ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#DCFCE7] text-[#16A34A]">
+                                  RealRobo
+                                </span>
+                              ) : txn.usedProvider === 'mrobotics' ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#DBEAFE] text-[#2563EB]">
+                                  MRobotics
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F1F5F9] text-[#64748B]">
+                                  —
+                                </span>
+                              )}
                             </td>
                             <td className="px-4 py-3 text-[#0F172A]">{txn.user?.name || '—'}</td>
                             <td className="px-4 py-3">{txn.mobileNumber}</td>
