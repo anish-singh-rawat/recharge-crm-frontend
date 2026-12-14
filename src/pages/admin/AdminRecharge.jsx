@@ -159,7 +159,7 @@ export default function AdminRecharge() {
                       <td className="px-4 py-3">{txn.mobileNumber}</td>
                       <td className="px-4 py-3 text-[#475569]">{txn.operator?.name || '—'}</td>
                       <td className="px-4 py-3 font-mono font-medium">{formatCurrency(txn.amount)}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-[#7C3AED]">{txn.commission ? formatCurrency(txn.commission) : '—'}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-[#7C3AED]">{txn.status === 'SUCCESS' && txn.commission ? formatCurrency(txn.commission) : '—'}</td>
                       <td className="px-4 py-3"><StatusBadge status={txn.status} /></td>
                       <td className="px-4 py-3 text-xs text-[#94A3B8] whitespace-nowrap">{formatDateTime(txn.createdAt)}</td>
                       <td className="px-4 py-3">

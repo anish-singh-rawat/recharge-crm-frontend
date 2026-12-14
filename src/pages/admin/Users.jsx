@@ -616,7 +616,7 @@ export default function Users() {
                         {user.role === 'retailer' ? (
                           <div className="flex items-center gap-1.5">
                             {/* Global commission rate badge */}
-                            {/* <button
+                            <button
                               type="button"
                               onClick={() => {
                                 setCommissionModal(user)
@@ -627,7 +627,7 @@ export default function Users() {
                             >
                               {((user.commissionRate || 0) * 100).toFixed(2)}
                               <Percent size={11} />
-                            </button> */}
+                            </button>
                             {/* Operator-wise commission button */}
                             <button
                               type="button"

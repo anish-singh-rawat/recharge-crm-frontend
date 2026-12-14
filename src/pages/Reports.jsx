@@ -90,10 +90,12 @@ export default function Reports() {
         const headers = type === 'recharge'
           ? ['Txn ID', 'Provider Txn ID', 'Retailer', 'Mobile', 'Operator', 'Circle', 'Amount', 'Commission', 'Status', 'Date']
           : ['Txn ID', 'Provider Txn ID', 'Mobile', 'Operator', 'Circle', 'Amount', 'Commission', 'Status', 'Date']
-        rows = [headers, ...items.map((t) => type === 'recharge'
-          ? [t.txnId, t.providerTxnId || '', t.user?.name || '', t.mobileNumber, t.operator?.name || '', t.circle?.name || '', t.amount, t.commission, t.status, formatDateTime(t.createdAt)]
-          : [t.txnId, t.providerTxnId || '', t.mobileNumber, t.operator?.name || '', t.circle?.name || '', t.amount, t.commission, t.status, formatDateTime(t.createdAt)]
-        )]
+        rows = [headers, ...items.map((t) => {
+          const earnedCommission = t.status === 'SUCCESS' ? (t.commission || 0) : 0
+          return type === 'recharge'
+            ? [t.txnId, t.providerTxnId || '', t.user?.name || '', t.mobileNumber, t.operator?.name || '', t.circle?.name || '', t.amount, earnedCommission, t.status, formatDateTime(t.createdAt)]
+            : [t.txnId, t.providerTxnId || '', t.mobileNumber, t.operator?.name || '', t.circle?.name || '', t.amount, earnedCommission, t.status, formatDateTime(t.createdAt)]
+        })]
       } else if (type === 'commission') {
         const headers = ['Retailer Name', 'Phone', 'Role', 'Transactions', 'Total Amount', 'Total Commission']
         rows = [headers, ...items.map((row) => [
@@ -802,7 +804,7 @@ export default function Reports() {
                             <td className="px-4 py-3 text-[#475569]">{txn.circle?.name || '—'}</td>
                             <td className="px-4 py-3 font-mono font-medium text-[#0F172A]">{formatCurrency(txn.amount)}</td>
                             <td className="px-4 py-3 font-mono text-xs text-[#7C3AED]">
-                              {txn.commission ? formatCurrency(txn.commission) : '—'}
+                              {txn.status === 'SUCCESS' && txn.commission ? formatCurrency(txn.commission) : '—'}
                             </td>
                             <td className="px-4 py-3"><StatusBadge status={txn.status} /></td>
                             <td className="px-4 py-3 text-xs text-[#94A3B8] whitespace-nowrap">{formatDateTime(txn.createdAt)}</td>
