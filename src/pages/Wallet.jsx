@@ -10,12 +10,22 @@ import { TableSkeleton } from '@/components/ui/LoadingSpinner'
 import Pagination from '@/components/ui/Pagination'
 import EmptyState from '@/components/ui/EmptyState'
 import { formatCurrency, formatDateTime, extractError } from '@/utils/format'
+import { exportToExcel } from '@/utils/exportExcel'
 import { useIsReady } from '@/hooks/useIsReady'
 
 export default function Wallet() {
   const [page, setPage] = useState(1)
+  const [typeFilter, setTypeFilter] = useState('')
+  const [dateRange, setDateRange] = useState({ startDate: '', endDate: '' })
+  const [exporting, setExporting] = useState(false)
   const ready = useIsReady()
   const queryClient = useQueryClient()
+
+  const statementParams = {
+    ...(typeFilter ? { type: typeFilter } : {}),
+    ...(dateRange.startDate ? { startDate: dateRange.startDate } : {}),
+    ...(dateRange.endDate ? { endDate: dateRange.endDate } : {}),
+  }
 
   const { data: wallet } = useQuery({
     queryKey: ['wallet', 'me'],
@@ -32,11 +42,49 @@ export default function Wallet() {
   })
 
   const { data: statement, isLoading: stmtLoading } = useQuery({
-    queryKey: ['wallet', 'statement', { page }],
-    queryFn: () => walletApi.getMyStatement({ page, limit: 15 }),
+    queryKey: ['wallet', 'statement', { page, ...statementParams }],
+    queryFn: () => walletApi.getMyStatement({ page, limit: 15, ...statementParams }),
     select: (r) => r.data.data,
     enabled: ready,
   })
+
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      const res = await walletApi.getMyStatement({
+        page: 1,
+        limit: 100000,
+        isExport: true,
+        ...statementParams,
+      })
+      const items = res.data?.data?.items || []
+      if (!items.length) {
+        toast.error('No wallet transactions to export')
+        return
+      }
+      const headers = ['Txn ID', 'Type', 'Amount', 'Balance Before', 'Balance After', 'Description', 'Reference', 'Date']
+      const rows = [
+        headers,
+        ...items.map((t) => [
+          t.txnId || '',
+          t.type || '',
+          t.amount ?? 0,
+          t.balanceBefore ?? 0,
+          t.balanceAfter ?? 0,
+          t.description || '',
+          t.referenceId || '',
+          formatDateTime(t.createdAt),
+        ]),
+      ]
+      const filename = `rechpays_my_wallet_${dateRange.startDate || 'all'}_to_${dateRange.endDate || 'time'}.xlsx`
+      exportToExcel(rows, filename)
+      toast.success(`Exported ${items.length} wallet transactions`)
+    } catch (err) {
+      toast.error(extractError(err) || 'Export failed. Please try again.')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const withdrawMutation = useMutation({
     mutationFn: () => walletApi.withdrawCommission(),
@@ -153,8 +201,45 @@ export default function Wallet() {
       </div>
 
       <Card padding={false}>
-        <div className="p-4 border-b border-[#E2E8F0]">
+        <div className="p-4 border-b border-[#E2E8F0] flex items-center justify-between gap-3 flex-wrap">
           <CardHeader title="Transaction Statement" />
+          <div className="flex items-center gap-2 flex-wrap">
+            <select
+              value={typeFilter}
+              onChange={(e) => { setTypeFilter(e.target.value); setPage(1) }}
+              className="text-xs font-medium border border-[#E2E8F0] bg-white rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#2563EB] text-[#0F172A]"
+            >
+              <option value="">All Types</option>
+              <option value="CREDIT">CREDIT</option>
+              <option value="DEBIT">DEBIT</option>
+              <option value="COMMISSION">COMMISSION</option>
+              <option value="REFUND">REFUND</option>
+            </select>
+            <div className="flex items-center gap-1.5 bg-white border border-[#E2E8F0] px-2.5 py-1 rounded-md">
+              <input
+                type="date"
+                value={dateRange.startDate}
+                onChange={(e) => { setDateRange((p) => ({ ...p, startDate: e.target.value })); setPage(1) }}
+                className="text-xs text-[#0F172A] focus:outline-none"
+              />
+              <span className="text-[#94A3B8] text-xs">to</span>
+              <input
+                type="date"
+                value={dateRange.endDate}
+                onChange={(e) => { setDateRange((p) => ({ ...p, endDate: e.target.value })); setPage(1) }}
+                className="text-xs text-[#0F172A] focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleExport}
+              disabled={exporting}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16A34A] text-white text-xs font-medium hover:bg-[#15803D] transition-colors disabled:opacity-60"
+            >
+              <Download size={13} />
+              {exporting ? 'Exporting…' : 'Export Excel'}
+            </button>
+          </div>
         </div>
         {stmtLoading ? (
           <TableSkeleton rows={8} cols={5} />

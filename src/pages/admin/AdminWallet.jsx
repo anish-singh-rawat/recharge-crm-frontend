@@ -13,10 +13,12 @@ import {
   ArrowUpRight,
   X,
   Filter,
+  Download,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { walletApi } from '@/api/wallet'
 import { usersApi } from '@/api/users'
+import { exportToExcel } from '@/utils/exportExcel'
 import Card, { CardHeader } from '@/components/ui/Card'
 import Modal from '@/components/ui/Modal'
 import Input from '@/components/ui/Input'
@@ -118,24 +120,73 @@ export default function AdminWallet() {
   const [ledgerSearch, setLedgerSearch] = useState('')
   const [ledgerType, setLedgerType] = useState('ALL')
   const [selectedLedgerUser, setSelectedLedgerUser] = useState(null)
+  const [ledgerDateRange, setLedgerDateRange] = useState({ startDate: '', endDate: '' })
+  const [exporting, setExporting] = useState(false)
   const ready = useIsReady()
 
+  const ledgerFilterParams = {
+    ...(selectedLedgerUser?._id
+      ? { userId: selectedLedgerUser._id }
+      : ledgerSearch.trim()
+      ? { search: ledgerSearch.trim() }
+      : {}),
+    ...(ledgerType !== 'ALL' ? { type: ledgerType } : {}),
+    ...(ledgerDateRange.startDate ? { startDate: ledgerDateRange.startDate } : {}),
+    ...(ledgerDateRange.endDate ? { endDate: ledgerDateRange.endDate } : {}),
+  }
+
   const { data: ledger, isLoading } = useQuery({
-    queryKey: ['wallet', 'ledger', { page, search: ledgerSearch, type: ledgerType, userId: selectedLedgerUser?._id }],
+    queryKey: ['wallet', 'ledger', { page, ...ledgerFilterParams }],
     queryFn: () =>
       walletApi.getLedger({
         page,
         limit: 20,
-        ...(selectedLedgerUser?._id
-          ? { userId: selectedLedgerUser._id }
-          : ledgerSearch.trim()
-          ? { search: ledgerSearch.trim() }
-          : {}),
-        ...(ledgerType !== 'ALL' ? { type: ledgerType } : {}),
+        ...ledgerFilterParams,
       }),
     select: (r) => r.data.data,
     enabled: ready,
   })
+
+  const handleExportLedger = async () => {
+    setExporting(true)
+    try {
+      const res = await walletApi.getLedger({
+        page: 1,
+        limit: 100000,
+        isExport: true,
+        ...ledgerFilterParams,
+      })
+      const items = res.data?.data?.items || []
+      if (!items.length) {
+        toast.error('No wallet transactions to export')
+        return
+      }
+      const headers = ['Txn ID', 'User', 'Phone', 'Type', 'Amount', 'Balance Before', 'Balance After', 'Description', 'Reference', 'Date']
+      const rows = [
+        headers,
+        ...items.map((t) => [
+          t.txnId || '',
+          t.user?.name || '',
+          t.user?.phone || '',
+          t.type || '',
+          t.amount ?? 0,
+          t.balanceBefore ?? 0,
+          t.balanceAfter ?? 0,
+          t.description || '',
+          t.referenceId || '',
+          formatDateTime(t.createdAt),
+        ]),
+      ]
+      const userSlug = selectedLedgerUser?.name ? `_${selectedLedgerUser.name.replace(/\s+/g, '_')}` : ''
+      const filename = `rechpays_wallet_ledger${userSlug}_${ledgerDateRange.startDate || 'all'}_to_${ledgerDateRange.endDate || 'time'}.xlsx`
+      exportToExcel(rows, filename)
+      toast.success(`Exported ${items.length} ledger records`)
+    } catch (err) {
+      toast.error(extractError(err) || 'Export failed. Please try again.')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   // User suggestions for ledger search
   const { data: ledgerSearchedUsers } = useQuery({
@@ -259,22 +310,51 @@ export default function AdminWallet() {
               <p className="text-xs text-[#94A3B8]">View, search and filter all wallet credit & debit transactions</p>
             </div>
 
-            {/* Reset Filters button */}
-            {(ledgerSearch || selectedLedgerUser || ledgerType !== 'ALL') && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 bg-white border border-[#CBD5E1] px-2.5 py-1 rounded-md">
+                <input
+                  type="date"
+                  value={ledgerDateRange.startDate}
+                  onChange={(e) => { setLedgerDateRange((p) => ({ ...p, startDate: e.target.value })); setPage(1) }}
+                  className="text-xs text-[#0F172A] focus:outline-none"
+                />
+                <span className="text-[#94A3B8] text-xs">to</span>
+                <input
+                  type="date"
+                  value={ledgerDateRange.endDate}
+                  onChange={(e) => { setLedgerDateRange((p) => ({ ...p, endDate: e.target.value })); setPage(1) }}
+                  className="text-xs text-[#0F172A] focus:outline-none"
+                />
+              </div>
+
               <button
                 type="button"
-                onClick={() => {
-                  setLedgerSearch('')
-                  setSelectedLedgerUser(null)
-                  setLedgerType('ALL')
-                  setPage(1)
-                }}
-                className="self-start sm:self-auto inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#DC2626] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] rounded-md transition-colors"
+                onClick={handleExportLedger}
+                disabled={exporting}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#16A34A] text-white text-xs font-medium hover:bg-[#15803D] transition-colors disabled:opacity-60"
               >
-                <X size={13} />
-                Reset Filters
+                <Download size={13} />
+                {exporting ? 'Exporting…' : 'Export Excel'}
               </button>
-            )}
+
+              {/* Reset Filters button */}
+              {(ledgerSearch || selectedLedgerUser || ledgerType !== 'ALL' || ledgerDateRange.startDate || ledgerDateRange.endDate) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLedgerSearch('')
+                    setSelectedLedgerUser(null)
+                    setLedgerType('ALL')
+                    setLedgerDateRange({ startDate: '', endDate: '' })
+                    setPage(1)
+                  }}
+                  className="self-start sm:self-auto inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-[#DC2626] bg-[#FEF2F2] hover:bg-[#FEE2E2] border border-[#FECACA] rounded-md transition-colors"
+                >
+                  <X size={13} />
+                  Reset Filters
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Filters Bar: User Name/Phone Search & Type Dropdown */}
@@ -372,9 +452,11 @@ export default function AdminWallet() {
                 }}
                 className="w-full py-2 px-3 text-sm border border-[#CBD5E1] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
               >
-                <option value="ALL">All Types (Credit & Debit)</option>
+                <option value="ALL">All Types (Credit, Debit, Commission, Refund)</option>
                 <option value="CREDIT">🟢 Credit Only (+)</option>
                 <option value="DEBIT">🔴 Debit Only (-)</option>
+                <option value="COMMISSION">🟣 Commission Only (+)</option>
+                <option value="REFUND">🔵 Refund Only (+)</option>
               </select>
             </div>
           </div>
@@ -500,10 +582,10 @@ export default function AdminWallet() {
         ) : !ledger?.items?.length ? (
           <div className="p-8 text-center">
             <EmptyState
-              title={selectedLedgerUser || ledgerSearch || ledgerType !== 'ALL' ? "No matching transactions found" : "No wallet records"}
-              subtitle={selectedLedgerUser || ledgerSearch || ledgerType !== 'ALL' ? "Try changing your search term or transaction type filter." : undefined}
+              title={selectedLedgerUser || ledgerSearch || ledgerType !== 'ALL' || ledgerDateRange.startDate || ledgerDateRange.endDate ? "No matching transactions found" : "No wallet records"}
+              subtitle={selectedLedgerUser || ledgerSearch || ledgerType !== 'ALL' || ledgerDateRange.startDate || ledgerDateRange.endDate ? "Try changing your search term, date range, or transaction type filter." : undefined}
             />
-            {(selectedLedgerUser || ledgerSearch || ledgerType !== 'ALL') && (
+            {(selectedLedgerUser || ledgerSearch || ledgerType !== 'ALL' || ledgerDateRange.startDate || ledgerDateRange.endDate) && (
               <Button
                 size="sm"
                 variant="secondary"
@@ -511,6 +593,7 @@ export default function AdminWallet() {
                   setLedgerSearch('')
                   setSelectedLedgerUser(null)
                   setLedgerType('ALL')
+                  setLedgerDateRange({ startDate: '', endDate: '' })
                   setPage(1)
                 }}
                 className="mt-3"
@@ -540,12 +623,16 @@ export default function AdminWallet() {
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className={`text-xs font-semibold ${txn.type === 'CREDIT' ? 'text-[#16A34A]' : 'text-[#DC2626]'}`}>
+                        <span className={`text-xs font-semibold ${
+                          ['CREDIT', 'COMMISSION', 'REFUND'].includes(txn.type) ? 'text-[#16A34A]' : 'text-[#DC2626]'
+                        }`}>
                           {txn.type}
                         </span>
                       </td>
-                      <td className={`px-4 py-3 font-mono font-semibold ${txn.type === 'CREDIT' ? 'text-[#16A34A]' : 'text-[#DC2626]'}`}>
-                        {txn.type === 'CREDIT' ? '+' : '-'}{formatCurrency(txn.amount)}
+                      <td className={`px-4 py-3 font-mono font-semibold ${
+                        ['CREDIT', 'COMMISSION', 'REFUND'].includes(txn.type) ? 'text-[#16A34A]' : 'text-[#DC2626]'
+                      }`}>
+                        {['CREDIT', 'COMMISSION', 'REFUND'].includes(txn.type) ? '+' : '-'}{formatCurrency(txn.amount)}
                       </td>
                       <td className="px-4 py-3 font-mono">{formatCurrency(txn.balanceAfter)}</td>
                       <td className="px-4 py-3 text-[#475569] max-w-[150px] truncate">{txn.description || '—'}</td>
