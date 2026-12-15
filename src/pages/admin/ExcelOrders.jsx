@@ -270,7 +270,7 @@ export default function ExcelOrders() {
     onSuccess: (res) => {
       const data = res.data?.data || {}
       toast.success(
-        `Started sending ${data.totalQueued} notifications (with random 5–10s delay)`
+        `Started sending ${data.totalQueued} notifications instantly`
       )
       setIsNotifyModalOpen(false)
       setIsProgressModalOpen(true)
@@ -1754,10 +1754,9 @@ export default function ExcelOrders() {
           <div className="p-3 bg-[#FEF3C7] border border-[#FDE68A] rounded-lg text-xs text-[#92400E] flex items-start gap-2">
             <Clock size={16} className="shrink-0 mt-0.5 text-[#D97706]" />
             <div>
-              <p className="font-semibold">Sequential Anti-Ban Queue Protection</p>
+              <p className="font-semibold">Instant Sequential Queue</p>
               <p className="mt-0.5">
-                Messages will be sent one-by-one with a <b>random delay of 5–10 seconds</b> between
-                each recipient to protect your WhatsApp account from rate limiting.
+                Messages will be dispatched immediately one after another to all selected recipients.
               </p>
             </div>
           </div>
@@ -1906,9 +1905,7 @@ export default function ExcelOrders() {
                     : `Sending Notification ${queueProgress.current || 1} of ${queueProgress.total || 0}`}
                 </h3>
                 <p className="text-xs text-[#64748B] mt-1">
-                  {queueProgress.type === 'cooldown'
-                    ? `Anti-ban cooldown: Waiting ${((queueProgress.cooldownMs || 5000) / 1000).toFixed(1)}s before next customer...`
-                    : queueProgress.item
+                  {queueProgress.item
                     ? `Dispatching to ${queueProgress.item.partnerName} (${queueProgress.item.mobile})...`
                     : 'Processing batch...'}
                 </p>
