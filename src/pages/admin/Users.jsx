@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { UserPlus, Search, Ban, CheckCircle, Trash2, Eye, Pencil, ToggleLeft, ToggleRight, Percent, Phone, Settings2 } from 'lucide-react'
+import { UserPlus, Search, Ban, CheckCircle, Trash2, Eye, Pencil, ToggleLeft, ToggleRight, Percent, Phone, Settings2, Zap } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { usersApi } from '@/api/users'
 import { operatorsApi } from '@/api/operators'
@@ -379,7 +379,9 @@ export default function Users() {
   const [blockReason, setBlockReason] = useState('')
   const [viewUser, setViewUser] = useState(null)
   const [commissionModal, setCommissionModal] = useState(null)
+  const [commissionMode, setCommissionMode] = useState('PERCENTAGE')
   const [commissionValue, setCommissionValue] = useState('')
+  const [flatDiscountValue, setFlatDiscountValue] = useState('')
   const [operatorCommissionModal, setOperatorCommissionModal] = useState(null) // retailer user object
   const [contactModal, setContactModal] = useState(null)
   const [contactForm, setContactForm] = useState({ phone: '', email: '' })
@@ -480,12 +482,14 @@ export default function Users() {
   });
 
   const commissionMutation = useMutation({
-    mutationFn: ({ id, rate }) => usersApi.updateCommission(id, rate),
+    mutationFn: ({ id, data }) => usersApi.updateCommission(id, data),
     onSuccess: (res) => {
-      toast.success(res.data?.message || 'Commission updated')
+      toast.success(res.data?.message || 'Commission settings updated')
       queryClient.invalidateQueries({ queryKey: ['users'] })
+      queryClient.invalidateQueries({ queryKey: ['wallet'] })
       setCommissionModal(null)
       setCommissionValue('')
+      setFlatDiscountValue('')
     },
     onError: (err) => toast.error(extractError(err)),
   })
@@ -614,32 +618,55 @@ export default function Users() {
                       <td className="px-4 py-3 text-[#475569]">{user.businessName || '—'}</td>
                       <td className="px-4 py-3">
                         {user.role === 'retailer' ? (
-                          <div className="flex items-center gap-1.5">
-                            {/* Global commission rate badge */}
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            {/* Commission Mode & Rate button (% wise vs Flat discount) */}
                             <button
                               type="button"
                               onClick={() => {
                                 setCommissionModal(user)
+                                setCommissionMode(user.commissionType || 'PERCENTAGE')
                                 setCommissionValue(((user.commissionRate || 0) * 100).toFixed(2))
+                                setFlatDiscountValue(((user.flatDiscountRate || 0) * 100).toFixed(2))
                               }}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EDE9FE] text-[#7C3AED] text-xs font-semibold hover:bg-[#DDD6FE] transition-colors cursor-pointer"
-                              title="Edit global commission"
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                                user.commissionType === 'FLAT'
+                                  ? 'bg-[#FEF3C7] text-[#B45309] hover:bg-[#FDE68A]'
+                                  : 'bg-[#EDE9FE] text-[#7C3AED] hover:bg-[#DDD6FE]'
+                              }`}
+                              title="Switch % Wise vs Flat Discount or edit rate"
                             >
-                              {((user.commissionRate || 0) * 100).toFixed(2)}
-                              <Percent size={11} />
+                              {user.commissionType === 'FLAT' ? (
+                                <>
+                                  <Zap size={11} />
+                                  Flat {((user.flatDiscountRate || 0) * 100).toFixed(2)}%
+                                </>
+                              ) : (
+                                <>
+                                  % Wise: {((user.commissionRate || 0) * 100).toFixed(2)}%
+                                </>
+                              )}
                             </button>
-                            {/* Operator-wise commission button */}
-                            <button
-                              type="button"
-                              onClick={() => setOperatorCommissionModal(user)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#DCFCE7] text-[#16A34A] text-xs font-semibold hover:bg-[#BBF7D0] transition-colors cursor-pointer"
-                              title="Set per-operator commission"
-                            >
-                              <Settings2 size={11} />
-                              {user.operatorCommissions?.length > 0
-                                ? `${user.operatorCommissions.length} ops`
-                                : 'By Op'}
-                            </button>
+                            {user.commissionType === 'FLAT' ? (
+                              <span
+                                className="inline-flex items-center px-2 py-1 rounded-lg bg-[#F1F5F9] text-[#64748B] text-[11px] font-medium"
+                                title="Per-recharge commission is 0% when Flat Discount mode is active"
+                              >
+                                0% on recharge
+                              </span>
+                            ) : (
+                              /* Operator-wise commission button */
+                              <button
+                                type="button"
+                                onClick={() => setOperatorCommissionModal(user)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#DCFCE7] text-[#16A34A] text-xs font-semibold hover:bg-[#BBF7D0] transition-colors cursor-pointer"
+                                title="Set per-operator commission"
+                              >
+                                <Settings2 size={11} />
+                                {user.operatorCommissions?.length > 0
+                                  ? `${user.operatorCommissions.length} ops`
+                                  : 'By Op'}
+                              </button>
+                            )}
                           </div>
                         ) : (
                           <span className="text-xs text-[#94A3B8]">N/A</span>
@@ -850,7 +877,14 @@ export default function Users() {
               ['Business', viewUser.businessName || '—'],
               ['GST', viewUser.gstNumber || '—'],
               ['PAN', viewUser.panNumber || '—'],
-              ['Commission', viewUser.role === 'retailer' ? `${((viewUser.commissionRate || 0) * 100).toFixed(2)}%` : 'N/A'],
+              [
+                'Commission Mode',
+                viewUser.role === 'retailer'
+                  ? viewUser.commissionType === 'FLAT'
+                    ? `Flat Discount (${((viewUser.flatDiscountRate || 0) * 100).toFixed(2)}% on wallet credit, 0% on recharge)`
+                    : `% Wise (${((viewUser.commissionRate || 0) * 100).toFixed(2)}% per recharge)`
+                  : 'N/A',
+              ],
               ['Status', viewUser.isBlocked ? 'Blocked' : 'Active'],
               ['Created', formatDateTime(viewUser.createdAt)],
             ].map(([label, value]) => (
@@ -866,47 +900,159 @@ export default function Users() {
         )}
       </Modal>
 
-      {/* Global commission rate modal */}
+      {/* Commission & Discount Mode modal */}
       <Modal
         open={!!commissionModal}
-        onClose={() => { setCommissionModal(null); setCommissionValue('') }}
-        title={`Global Commission — ${commissionModal?.name}`}
+        onClose={() => {
+          setCommissionModal(null)
+          setCommissionValue('')
+          setFlatDiscountValue('')
+        }}
+        title={`Discount / Commission Mode — ${commissionModal?.name}`}
         size="sm"
       >
         <div className="space-y-4">
-          <p className="text-sm text-[#475569]">
-            Set the <strong>default</strong> commission for <strong>{commissionModal?.name}</strong>.
-            This applies to operators that don't have a specific rate set.
-          </p>
+          {/* Mode Switcher */}
           <div>
-            <label className="text-xs font-medium text-[#475569] block mb-1.5">Default Commission Rate (%)</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                value={commissionValue}
-                onChange={(e) => setCommissionValue(e.target.value)}
-                placeholder="2.00"
-                className="flex-1 px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563EB] font-mono"
-              />
-              <span className="text-[#475569] font-semibold">%</span>
+            <label className="text-xs font-semibold text-[#475569] block mb-2">
+              Select Discount Type
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setCommissionMode('PERCENTAGE')}
+                className={`flex flex-col items-start p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                  commissionMode === 'PERCENTAGE'
+                    ? 'border-[#7C3AED] bg-[#F5F3FF] ring-2 ring-[#7C3AED]/20'
+                    : 'border-[#E2E8F0] bg-white hover:bg-[#F8FAFC]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
+                  <Percent size={13} className="text-[#7C3AED]" />
+                  % Wise
+                </div>
+                <span className="text-[11px] text-[#64748B] mt-0.5">
+                  Per recharge commission
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCommissionMode('FLAT')}
+                className={`flex flex-col items-start p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                  commissionMode === 'FLAT'
+                    ? 'border-[#D97706] bg-[#FFFBEB] ring-2 ring-[#D97706]/20'
+                    : 'border-[#E2E8F0] bg-white hover:bg-[#F8FAFC]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#0F172A]">
+                  <Zap size={13} className="text-[#D97706]" />
+                  Flat Discount
+                </div>
+                <span className="text-[11px] text-[#64748B] mt-0.5">
+                  Bonus on wallet add
+                </span>
+              </button>
             </div>
-            <p className="text-[11px] text-[#94A3B8] mt-1">
-              Current: {((commissionModal?.commissionRate || 0) * 100).toFixed(2)}% — Enter value between 0 and 100
-            </p>
           </div>
+
+          {commissionMode === 'PERCENTAGE' ? (
+            <div>
+              <p className="text-xs text-[#475569] mb-2">
+                Customer earns commission on every successful recharge (unless an operator-wise rate is set).
+              </p>
+              <label className="text-xs font-medium text-[#475569] block mb-1.5">
+                Default Commission Rate (%)
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={commissionValue}
+                  onChange={(e) => setCommissionValue(e.target.value)}
+                  placeholder="2.00"
+                  className="flex-1 px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563EB] font-mono"
+                />
+                <span className="text-[#475569] font-semibold">%</span>
+              </div>
+              <p className="text-[11px] text-[#94A3B8] mt-1">
+                Current % wise rate: {((commissionModal?.commissionRate || 0) * 100).toFixed(2)}%
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="p-3 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#92400E]">
+                Wallet credit karte waqt customer ko flat bonus turant add hoga aur recharge sale par{' '}
+                <strong>0% commission</strong> milega.
+              </div>
+              <div>
+                <label className="text-xs font-medium text-[#475569] block mb-1.5">
+                  Flat Discount (%)
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={flatDiscountValue}
+                    onChange={(e) => setFlatDiscountValue(e.target.value)}
+                    placeholder="2.00"
+                    className="flex-1 px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#D97706] font-mono"
+                  />
+                  <span className="text-[#475569] font-semibold">%</span>
+                </div>
+                <p className="text-[11px] text-[#64748B] mt-1.5">
+                  Example: Wallet me <strong>₹100</strong> add karne par{' '}
+                  <strong>
+                    ₹{(100 + (Number.isFinite(parseFloat(flatDiscountValue)) ? parseFloat(flatDiscountValue) : 0)).toFixed(2)}
+                  </strong>{' '}
+                  automatically credit honge.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="flex gap-3 pt-2">
-            <Button variant="secondary" className="flex-1" onClick={() => { setCommissionModal(null); setCommissionValue('') }} type="button">
+            <Button
+              variant="secondary"
+              className="flex-1"
+              onClick={() => {
+                setCommissionModal(null)
+                setCommissionValue('')
+                setFlatDiscountValue('')
+              }}
+              type="button"
+            >
               Cancel
             </Button>
             <Button
               className="flex-1"
               loading={commissionMutation.isPending}
               onClick={() => {
-                const rate = parseFloat(commissionValue) / 100
-                commissionMutation.mutate({ id: commissionModal._id, rate })
+                if (commissionMode === 'FLAT') {
+                  const pct = parseFloat(flatDiscountValue)
+                  if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+                    toast.error('Please enter a valid flat discount percentage between 0 and 100')
+                    return
+                  }
+                  commissionMutation.mutate({
+                    id: commissionModal._id,
+                    data: { commissionType: 'FLAT', flatDiscountRate: pct / 100 },
+                  })
+                } else {
+                  const pct = parseFloat(commissionValue)
+                  if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
+                    toast.error('Please enter a valid commission percentage between 0 and 100')
+                    return
+                  }
+                  commissionMutation.mutate({
+                    id: commissionModal._id,
+                    data: { commissionType: 'PERCENTAGE', commissionRate: pct / 100 },
+                  })
+                }
               }}
             >
               Save

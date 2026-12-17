@@ -9,7 +9,11 @@ export const usersApi = {
   blockUser: (id, reason) => api.patch(`/users/${id}/block`, { reason }),
   unblockUser: (id) => api.patch(`/users/${id}/unblock`),
   toggleApiAccess: (id) => api.patch(`/users/${id}/api-access`),
-  updateCommission: (id, commissionRate) => api.patch(`/users/${id}/commission`, { commissionRate }),
+  updateCommission: (id, data) =>
+    api.patch(
+      `/users/${id}/commission`,
+      typeof data === 'object' && data !== null ? data : { commissionRate: data },
+    ),
   updateOperatorCommissions: (id, commissions) =>
     api.patch(`/users/${id}/operator-commissions`, { commissions }),
   updateContact: (id, data) => api.patch(`/auth/users/${id}/contact`, data),

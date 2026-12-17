@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Wallet as WalletIcon, ArrowUpCircle, ArrowDownCircle, Gift, Download } from 'lucide-react'
+import { Wallet as WalletIcon, ArrowUpCircle, ArrowDownCircle, Gift, Download, Zap } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { walletApi } from '@/api/wallet'
 import Card, { CardHeader } from '@/components/ui/Card'
@@ -163,15 +163,27 @@ export default function Wallet() {
               <Gift size={20} className="text-[#7C3AED]" />
             </div>
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <p className="text-xs text-[#94A3B8]">Total Commission</p>
                 <span className="text-[10px] bg-[#EDE9FE] text-[#7C3AED] px-1.5 py-0.2 rounded font-medium">All Time</span>
+                {wallet?.commissionType === 'FLAT' && (
+                  <span className="inline-flex items-center gap-0.5 text-[10px] bg-[#FEF3C7] text-[#B45309] px-1.5 py-0.2 rounded font-semibold">
+                    <Zap size={10} />
+                    Flat {((wallet.flatDiscountRate || 0) * 100).toFixed(2)}%
+                  </span>
+                )}
               </div>
               <p className="text-xl font-bold font-mono text-[#0F172A]">
                 {formatCurrency(commission?.totalCommission || 0)}
               </p>
             </div>
           </div>
+
+          {wallet?.commissionType === 'FLAT' && (
+            <p className="text-[11px] text-[#B45309] bg-[#FFFBEB] border border-[#FDE68A] rounded-md px-2 py-1 mb-2.5">
+              Flat {((wallet.flatDiscountRate || 0) * 100).toFixed(2)}% bonus is added upfront on wallet top-up. Recharge commission is 0%.
+            </p>
+          )}
 
           <div className="space-y-1.5 text-xs mb-3">
             <div className="flex justify-between text-[#94A3B8]">

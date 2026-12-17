@@ -14,6 +14,7 @@ import {
   X,
   Filter,
   Download,
+  Zap,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { walletApi } from '@/api/wallet'
@@ -42,18 +43,35 @@ function CreditDebitModal({ open, onClose, userId, mode }) {
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors },
   } = useForm({ resolver: zodResolver(creditSchema) })
+
+  const { data: targetWallet } = useQuery({
+    queryKey: ['wallet', 'user', userId],
+    queryFn: () => walletApi.getUserWallet(userId),
+    select: (r) => r.data.data?.wallet || r.data.data,
+    enabled: Boolean(open && mode === 'credit' && userId),
+  })
+
+  const enteredAmount = Number(watch('amount') || 0)
+  const isFlatMode = mode === 'credit' && targetWallet?.commissionType === 'FLAT'
+  const flatRate = isFlatMode ? Number(targetWallet?.flatDiscountRate || 0) : 0
+  const flatBonus =
+    isFlatMode && enteredAmount > 0 && flatRate > 0
+      ? Number((enteredAmount * flatRate).toFixed(2))
+      : 0
+  const totalWithBonus =
+    enteredAmount > 0 ? Number((enteredAmount + flatBonus).toFixed(2)) : 0
 
   const mutation = useMutation({
     mutationFn: (data) =>
       mode === 'credit'
         ? walletApi.creditWallet(userId, { ...data, amount: Number(data.amount) })
         : walletApi.debitWallet(userId, { ...data, amount: Number(data.amount) }),
-    onSuccess: () => {
-      toast.success(`Wallet ${mode}ed successfully`)
-      queryClient.invalidateQueries({ queryKey: ['wallet', 'ledger'] })
-      queryClient.invalidateQueries({ queryKey: ['wallet', userId] })
+    onSuccess: (res) => {
+      toast.success(res.data?.message || `Wallet ${mode}ed successfully`)
+      queryClient.invalidateQueries({ queryKey: ['wallet'] })
       reset()
       onClose()
     },
@@ -68,9 +86,31 @@ function CreditDebitModal({ open, onClose, userId, mode }) {
       size="sm"
     >
       <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-3">
+        {isFlatMode && (
+          <div className="p-3 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#92400E] space-y-1">
+            <div className="flex items-center gap-1.5 font-bold">
+              <Zap size={13} className="text-[#D97706]" />
+              Flat Discount Mode Active ({(flatRate * 100).toFixed(2)}%)
+            </div>
+            {enteredAmount > 0 ? (
+              <p>
+                Base: <strong>{formatCurrency(enteredAmount)}</strong> + Bonus:{' '}
+                <strong>+{formatCurrency(flatBonus)}</strong> ={' '}
+                <strong className="text-[#B45309]">
+                  {formatCurrency(totalWithBonus)} added to wallet
+                </strong>
+              </p>
+            ) : (
+              <p>
+                {(flatRate * 100).toFixed(2)}% flat bonus will be added automatically on top of the entered amount.
+              </p>
+            )}
+          </div>
+        )}
         <Input
           label="Amount (₹)"
           type="number"
+          step="0.01"
           placeholder="1000"
           error={errors.amount?.message}
           required
@@ -709,7 +749,11 @@ export default function AdminWallet() {
                 <div className="mt-1"><StatusBadge status={userWallet.status || 'ACTIVE'} /></div>
               </div>
               <div className="p-3 bg-[#EDE9FE] rounded-lg">
-                <p className="text-xs text-[#7C3AED] font-medium">All Time Commission</p>
+                <p className="text-xs text-[#7C3AED] font-medium">
+                  {userWallet.commissionType === 'FLAT'
+                    ? `Flat Discount (${((userWallet.flatDiscountRate || 0) * 100).toFixed(2)}%)`
+                    : 'All Time Commission'}
+                </p>
                 <p className="text-xl font-bold font-mono text-[#7C3AED] mt-0.5">{formatCurrency(userWallet.totalCommission || userWallet.commission?.totalCommission || 0)}</p>
               </div>
               <div className="p-3 bg-[#DCFCE7] rounded-lg">
