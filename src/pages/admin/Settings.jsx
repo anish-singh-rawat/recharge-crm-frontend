@@ -184,7 +184,6 @@ function RkvRoboMyJioRoutingCard({ ready }) {
     jioAmounts: [349, 399],
     operatorCodes: ['JIO'],
     fallbackOnFail: true,
-    loginMobile: '',
     apiToken: '',
   })
   const [amountInput, setAmountInput] = useState('')
@@ -209,7 +208,6 @@ function RkvRoboMyJioRoutingCard({ ready }) {
             ? rkvConfig.operatorCodes
             : ['JIO'],
         fallbackOnFail: rkvConfig.fallbackOnFail !== undefined ? Boolean(rkvConfig.fallbackOnFail) : true,
-        loginMobile: rkvConfig.loginMobile || '',
         apiToken: '',
       }))
     }
@@ -279,7 +277,6 @@ function RkvRoboMyJioRoutingCard({ ready }) {
       jioAmounts: form.jioAmounts,
       operatorCodes: form.operatorCodes,
       fallbackOnFail: form.fallbackOnFail,
-      loginMobile: form.loginMobile.trim(),
       ...(form.apiToken.trim() ? { apiToken: form.apiToken.trim() } : {}),
     }
     saveMutation.mutate(payload)
@@ -293,18 +290,50 @@ function RkvRoboMyJioRoutingCard({ ready }) {
           subtitle="SuperAdmin rule: route specific Jio plan amounts (e.g. ₹349, ₹399) directly to robo.rkvrobo.in"
           icon={<Smartphone size={16} className="text-[#D97706]" />}
         />
-        <button
-          type="button"
-          onClick={() => setForm((p) => ({ ...p, enabled: !p.enabled }))}
-          className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
-            form.enabled
-              ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]'
-              : 'bg-[#F1F5F9] border-[#CBD5E1] text-[#64748B]'
-          }`}
-        >
-          {form.enabled ? '● Routing Active' : '○ Routing Paused'}
-        </button>
+        <div className="flex items-center gap-3">
+          <div className="text-right hidden sm:block">
+            <p className={`text-xs font-bold ${form.enabled ? 'text-[#15803D]' : 'text-[#64748B]'}`}>
+              {form.enabled ? 'RkvRobo Routing ON' : 'RkvRobo Routing OFF'}
+            </p>
+            <p className="text-[11px] text-[#94A3B8]">
+              {form.enabled
+                ? 'Matching Jio plans route to RkvRobo'
+                : 'Using default provider (MRobotics / RealRobo)'}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={form.enabled}
+            onClick={() => setForm((p) => ({ ...p, enabled: !p.enabled }))}
+            className={`relative inline-flex h-7 w-14 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+              form.enabled
+                ? 'bg-[#16A34A] border-[#15803D]'
+                : 'bg-[#E2E8F0] border-[#CBD5E1]'
+            }`}
+            title={form.enabled ? 'Click to turn OFF RkvRobo routing' : 'Click to turn ON RkvRobo routing'}
+          >
+            <span
+              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                form.enabled ? 'translate-x-8' : 'translate-x-1'
+              }`}
+            />
+            <span
+              className={`absolute text-[9px] font-bold uppercase ${
+                form.enabled ? 'left-1.5 text-white' : 'right-1.5 text-[#475569]'
+              }`}
+            >
+              {form.enabled ? 'ON' : 'OFF'}
+            </span>
+          </button>
+        </div>
       </div>
+
+      {!isLoading && !form.enabled && (
+        <div className="mt-3 p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-xs text-[#B91C1C]">
+          RkvRobo routing is currently <strong>OFF</strong>. All Jio recharges will go to your regular provider (MRobotics / RealRobo). Turn the switch <strong>ON</strong> above and click <strong>Save RkvRobo Routing</strong> to activate it.
+        </div>
+      )}
 
       {isLoading ? (
         <div className="mt-4 space-y-2">
@@ -321,7 +350,7 @@ function RkvRoboMyJioRoutingCard({ ready }) {
                   Dynamic Jio Plan Amounts (₹)
                 </p>
                 <p className="text-[11px] text-[#B45309]">
-                  Jab bhi Jio recharge inme se kisi amount ka hoga, wo seedha RkvRobo ({form.opCode}) par jayega.
+                  Any Jio recharge matching these amounts will automatically route to RkvRobo ({form.opCode}) first.
                 </p>
               </div>
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FEF3C7] text-[#92400E]">
@@ -464,20 +493,25 @@ function RkvRoboMyJioRoutingCard({ ready }) {
                   )
                 })}
               </div>
-              <label className="mt-3 flex items-center gap-2 text-xs text-[#475569] cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={form.fallbackOnFail}
-                  onChange={(e) => setForm((p) => ({ ...p, fallbackOnFail: e.target.checked }))}
-                  className="rounded border-[#CBD5E1] text-[#2563EB]"
-                />
-                Fallback to MRobotics / RealRobo if RkvRobo fails
-              </label>
+              <div className="mt-3">
+                <label className="flex items-center gap-2 text-xs font-medium text-[#334155] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={form.fallbackOnFail}
+                    onChange={(e) => setForm((p) => ({ ...p, fallbackOnFail: e.target.checked }))}
+                    className="rounded border-[#CBD5E1] text-[#2563EB]"
+                  />
+                  Fallback to MRobotics / RealRobo if RkvRobo fails
+                </label>
+                <p className="text-[11px] text-[#94A3B8] ml-5 mt-0.5">
+                  If checked, failed RkvRobo recharges will automatically try the next provider. If unchecked, failed orders refund to the wallet immediately.
+                </p>
+              </div>
             </div>
           </div>
 
           {/* Credentials */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-[#E2E8F0]">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-[#E2E8F0]">
             <Input
               label="RkvRobo Base URL"
               value={form.baseUrl}
@@ -505,17 +539,11 @@ function RkvRoboMyJioRoutingCard({ ready }) {
                 className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563EB] font-mono"
               />
             </div>
-            <Input
-              label="LoginMobile (Optional)"
-              value={form.loginMobile}
-              onChange={(e) => setForm((p) => ({ ...p, loginMobile: e.target.value.replace(/\D/g, '').slice(0, 10) }))}
-              placeholder="Blank = auto rotation"
-            />
           </div>
 
           <div className="pt-3 border-t border-[#E2E8F0] flex items-center justify-between gap-3 flex-wrap">
             <p className="text-[11px] text-[#64748B]">
-              Token AES-encrypted save hota hai aur API header (<code>Authorization: Bearer</code>) me bheja jata hai.
+              Your API token is stored with AES encryption and sent securely via the <code>Authorization: Bearer</code> header.
             </p>
             <Button
               size="sm"
