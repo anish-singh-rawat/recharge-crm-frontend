@@ -25,6 +25,7 @@ const PROVIDER_OPTIONS = [
   { value: '', label: 'None (Use Global Setting)' },
   { value: 'mrobotics', label: 'MRobotics' },
   { value: 'realrobo', label: 'RealRobo' },
+  { value: 'rkvrobo', label: 'RkvRobo (MyJio)' },
 ]
 
 const operatorSchema = z.object({
@@ -33,6 +34,7 @@ const operatorSchema = z.object({
   type: z.string().min(1, 'Type required'),
   providerCode: z.string().optional(),
   realroboProviderCode: z.string().optional(),
+  rkvroboProviderCode: z.string().optional(),
   minAmount: z.string().optional(),
   maxAmount: z.string().optional(),
   commission: z.string().optional(),
@@ -89,9 +91,10 @@ function OperatorModal({ open, onClose, initial }) {
           <Input label="Max Amount" type="number" placeholder="5000" {...register('maxAmount')} />
           <Input label="Commission (%)" type="number" placeholder="2" {...register('commission')} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <Input label="MRobotics Code" placeholder="e.g. 5" {...register('providerCode')} />
           <Input label="RealRobo Code" placeholder="e.g. 3" {...register('realroboProviderCode')} />
+          <Input label="RkvRobo OpCode" placeholder="e.g. JIV" {...register('rkvroboProviderCode')} />
         </div>
 
         {/* Per-operator provider routing */}
@@ -278,18 +281,26 @@ export default function Operators() {
                           <div className="flex flex-col gap-1">
                             {op.primaryProvider ? (
                               <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                op.primaryProvider === 'mrobotics' ? 'bg-[#DBEAFE] text-[#2563EB]' : 'bg-[#DCFCE7] text-[#16A34A]'
+                                op.primaryProvider === 'mrobotics'
+                                  ? 'bg-[#DBEAFE] text-[#2563EB]'
+                                  : op.primaryProvider === 'rkvrobo'
+                                    ? 'bg-[#FEF3C7] text-[#B45309]'
+                                    : 'bg-[#DCFCE7] text-[#16A34A]'
                               }`}>
-                                1° {op.primaryProvider === 'mrobotics' ? 'MRobotics' : 'RealRobo'}
+                                1° {op.primaryProvider === 'mrobotics' ? 'MRobotics' : op.primaryProvider === 'rkvrobo' ? 'RkvRobo' : 'RealRobo'}
                               </span>
                             ) : (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F1F5F9] text-[#94A3B8]">Global</span>
                             )}
                             {op.secondaryProvider && (
                               <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                op.secondaryProvider === 'mrobotics' ? 'bg-[#DBEAFE] text-[#2563EB]' : 'bg-[#DCFCE7] text-[#16A34A]'
+                                op.secondaryProvider === 'mrobotics'
+                                  ? 'bg-[#DBEAFE] text-[#2563EB]'
+                                  : op.secondaryProvider === 'rkvrobo'
+                                    ? 'bg-[#FEF3C7] text-[#B45309]'
+                                    : 'bg-[#DCFCE7] text-[#16A34A]'
                               }`}>
-                                2° {op.secondaryProvider === 'mrobotics' ? 'MRobotics' : 'RealRobo'}
+                                2° {op.secondaryProvider === 'mrobotics' ? 'MRobotics' : op.secondaryProvider === 'rkvrobo' ? 'RkvRobo' : 'RealRobo'}
                               </span>
                             )}
                           </div>

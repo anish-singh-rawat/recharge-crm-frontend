@@ -9,4 +9,6 @@ export const providerApi = {
     api.get('/provider/plans', { params: { operatorCode, circleCode } }),
   detectOperator: (mobile) =>
     api.get('/provider/detect-operator', { params: { mobile } }),
+  getRkvroboConfig: () => api.get('/provider/rkvrobo/config'),
+  updateRkvroboConfig: (data) => api.put('/provider/rkvrobo/config', data),
 }

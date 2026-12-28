@@ -152,6 +152,10 @@ export default function AdminRecharge() {
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#DCFCE7] text-[#16A34A]">
                             RealRobo
                           </span>
+                        ) : txn.usedProvider === 'rkvrobo' ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FEF3C7] text-[#B45309]">
+                            RkvRobo
+                          </span>
                         ) : txn.usedProvider === 'mrobotics' ? (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#DBEAFE] text-[#2563EB]">
                             MRobotics
@@ -237,7 +241,7 @@ export default function AdminRecharge() {
                 ['Operator', retryModal.operator?.name || '—'],
                 ['Amount', <span className="font-mono font-semibold">{formatCurrency(retryModal.amount)}</span>],
                 ['Status', <StatusBadge status={retryModal.status} />],
-                ['Provider', <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${retryModal.usedProvider === 'realrobo' ? 'bg-[#DCFCE7] text-[#16A34A]' : 'bg-[#DBEAFE] text-[#2563EB]'}`}>{retryModal.usedProvider === 'realrobo' ? 'RealRobo' : 'MRobotics'}</span>],
+                ['Provider', <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${retryModal.usedProvider === 'realrobo' ? 'bg-[#DCFCE7] text-[#16A34A]' : retryModal.usedProvider === 'rkvrobo' ? 'bg-[#FEF3C7] text-[#B45309]' : 'bg-[#DBEAFE] text-[#2563EB]'}`}>{retryModal.usedProvider === 'realrobo' ? 'RealRobo' : retryModal.usedProvider === 'rkvrobo' ? 'RkvRobo' : 'MRobotics'}</span>],
                 ['Failed at', formatDateTime(retryModal.updatedAt)],
                 ['Retry #', `${retryModal.retryCount || 0} / ${retryModal.maxRetries || 3}`],
               ].map(([label, value]) => (
@@ -464,7 +468,7 @@ export default function AdminRecharge() {
 
             {syncResult.statusResult?.rawResponse && (
               <div className="p-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-mono text-[#334155] overflow-x-auto max-h-36">
-                <p className="text-[10px] text-[#94A3B8] uppercase font-bold mb-1 font-sans">RealRobo Raw Response</p>
+                <p className="text-[10px] text-[#94A3B8] uppercase font-bold mb-1 font-sans">Provider Raw Response</p>
                 <pre className="whitespace-pre-wrap">{JSON.stringify(syncResult.statusResult.rawResponse, null, 2)}</pre>
               </div>
             )}

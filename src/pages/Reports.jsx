@@ -539,6 +539,10 @@ export default function Reports() {
                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#DCFCE7] text-[#16A34A]">
                                   RealRobo
                                 </span>
+                              ) : txn.usedProvider === 'rkvrobo' ? (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#FEF3C7] text-[#B45309]">
+                                  RkvRobo
+                                </span>
                               ) : txn.usedProvider === 'mrobotics' ? (
                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#DBEAFE] text-[#2563EB]">
                                   MRobotics

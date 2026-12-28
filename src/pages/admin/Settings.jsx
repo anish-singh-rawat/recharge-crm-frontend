@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Save, CheckCheck, ArrowUp, ArrowDown, Zap, Route } from 'lucide-react'
+import { Save, CheckCheck, ArrowUp, ArrowDown, Zap, Route, Plus, X, ShieldCheck, Smartphone } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { settingsApi } from '@/api/settings'
 import { operatorsApi } from '@/api/operators'
+import { providerApi } from '@/api/provider'
 import Card, { CardHeader } from '@/components/ui/Card'
 import Input from '@/components/ui/Input'
 import Button from '@/components/ui/Button'
@@ -24,6 +25,12 @@ const PROVIDERS = [
     label: 'RealRobo',
     description: 'Secondary recharge API',
     color: 'bg-[#DCFCE7] text-[#16A34A]',
+  },
+  {
+    id: 'rkvrobo',
+    label: 'RkvRobo (MyJio)',
+    description: 'RkvRobo MyJio Voucher / Recharge API',
+    color: 'bg-[#FEF3C7] text-[#B45309]',
   },
 ]
 
@@ -157,7 +164,373 @@ const PROVIDER_OPTIONS = [
   { value: '', label: '— None (Global) —' },
   { value: 'mrobotics', label: 'MRobotics' },
   { value: 'realrobo', label: 'RealRobo' },
+  { value: 'rkvrobo', label: 'RkvRobo (MyJio)' },
 ]
+
+const RKVROBO_OPCODES = [
+  { value: 'JIV', label: 'JIV — MyJio Voucher (robo.rkvrobo.in/myjio)' },
+  { value: 'JIA', label: 'JIA — MyJio Amazon' },
+  { value: 'JI', label: 'JI — Jio Regular' },
+]
+
+const PRESET_JIO_PLANS = [199, 239, 299, 349, 399, 719, 859]
+
+function RkvRoboMyJioRoutingCard({ ready }) {
+  const queryClient = useQueryClient()
+  const [form, setForm] = useState({
+    enabled: false,
+    baseUrl: 'https://robo.rkvrobo.in',
+    opCode: 'JIV',
+    jioAmounts: [349, 399],
+    operatorCodes: ['JIO'],
+    fallbackOnFail: true,
+    loginMobile: '',
+    apiToken: '',
+  })
+  const [amountInput, setAmountInput] = useState('')
+
+  const { data: rkvConfig, isLoading } = useQuery({
+    queryKey: ['provider', 'rkvrobo', 'config'],
+    queryFn: () => providerApi.getRkvroboConfig(),
+    select: (r) => r.data?.data?.config,
+    enabled: ready,
+  })
+
+  useEffect(() => {
+    if (rkvConfig) {
+      setForm((prev) => ({
+        ...prev,
+        enabled: Boolean(rkvConfig.enabled),
+        baseUrl: rkvConfig.baseUrl || 'https://robo.rkvrobo.in',
+        opCode: rkvConfig.opCode || 'JIV',
+        jioAmounts: Array.isArray(rkvConfig.jioAmounts) ? rkvConfig.jioAmounts : [349, 399],
+        operatorCodes:
+          Array.isArray(rkvConfig.operatorCodes) && rkvConfig.operatorCodes.length > 0
+            ? rkvConfig.operatorCodes
+            : ['JIO'],
+        fallbackOnFail: rkvConfig.fallbackOnFail !== undefined ? Boolean(rkvConfig.fallbackOnFail) : true,
+        loginMobile: rkvConfig.loginMobile || '',
+        apiToken: '',
+      }))
+    }
+  }, [rkvConfig])
+
+  const saveMutation = useMutation({
+    mutationFn: (payload) => providerApi.updateRkvroboConfig(payload),
+    onSuccess: (res) => {
+      toast.success(res.data?.message || 'RkvRobo MyJio routing saved')
+      queryClient.invalidateQueries({ queryKey: ['provider', 'rkvrobo', 'config'] })
+      setForm((prev) => ({ ...prev, apiToken: '' }))
+    },
+    onError: (err) => toast.error(extractError(err)),
+  })
+
+  const addAmounts = (rawStr) => {
+    const parts = String(rawStr || '')
+      .split(/[,\s]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (!parts.length) return
+
+    const nextSet = new Set(form.jioAmounts)
+    for (const part of parts) {
+      const num = Number(part)
+      if (!Number.isFinite(num) || num < 0.01 || num > 10000) {
+        toast.error(`Invalid plan amount "${part}" (₹0.01 – ₹10,000)`)
+        return
+      }
+      nextSet.add(Number(num.toFixed(2)))
+    }
+    setForm((prev) => ({
+      ...prev,
+      jioAmounts: [...nextSet].sort((a, b) => a - b),
+    }))
+    setAmountInput('')
+  }
+
+  const removeAmount = (amt) => {
+    setForm((prev) => ({
+      ...prev,
+      jioAmounts: prev.jioAmounts.filter((a) => a !== amt),
+    }))
+  }
+
+  const toggleOperatorCode = (code) => {
+    setForm((prev) => {
+      const exists = prev.operatorCodes.includes(code)
+      if (exists && prev.operatorCodes.length === 1) {
+        toast.error('At least one Jio operator must be selected')
+        return prev
+      }
+      return {
+        ...prev,
+        operatorCodes: exists
+          ? prev.operatorCodes.filter((c) => c !== code)
+          : [...prev.operatorCodes, code],
+      }
+    })
+  }
+
+  const handleSave = () => {
+    const payload = {
+      enabled: form.enabled,
+      baseUrl: form.baseUrl.trim(),
+      opCode: form.opCode.trim().toUpperCase(),
+      jioAmounts: form.jioAmounts,
+      operatorCodes: form.operatorCodes,
+      fallbackOnFail: form.fallbackOnFail,
+      loginMobile: form.loginMobile.trim(),
+      ...(form.apiToken.trim() ? { apiToken: form.apiToken.trim() } : {}),
+    }
+    saveMutation.mutate(payload)
+  }
+
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <CardHeader
+          title="RkvRobo / MyJio Dynamic Plan Routing"
+          subtitle="SuperAdmin rule: route specific Jio plan amounts (e.g. ₹349, ₹399) directly to robo.rkvrobo.in"
+          icon={<Smartphone size={16} className="text-[#D97706]" />}
+        />
+        <button
+          type="button"
+          onClick={() => setForm((p) => ({ ...p, enabled: !p.enabled }))}
+          className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+            form.enabled
+              ? 'bg-[#DCFCE7] border-[#86EFAC] text-[#15803D]'
+              : 'bg-[#F1F5F9] border-[#CBD5E1] text-[#64748B]'
+          }`}
+        >
+          {form.enabled ? '● Routing Active' : '○ Routing Paused'}
+        </button>
+      </div>
+
+      {isLoading ? (
+        <div className="mt-4 space-y-2">
+          <div className="h-10 bg-[#F1F5F9] rounded-lg animate-pulse" />
+          <div className="h-20 bg-[#F1F5F9] rounded-lg animate-pulse" />
+        </div>
+      ) : (
+        <div className="mt-4 space-y-5">
+          {/* Dynamic Jio Plan Amounts */}
+          <div className="p-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB]/60 space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <p className="text-xs font-bold text-[#92400E] uppercase tracking-wide">
+                  Dynamic Jio Plan Amounts (₹)
+                </p>
+                <p className="text-[11px] text-[#B45309]">
+                  Jab bhi Jio recharge inme se kisi amount ka hoga, wo seedha RkvRobo ({form.opCode}) par jayega.
+                </p>
+              </div>
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-[#FEF3C7] text-[#92400E]">
+                {form.jioAmounts.length} plan(s) configured
+              </span>
+            </div>
+
+            {/* Active plan chips */}
+            <div className="flex flex-wrap gap-2">
+              {form.jioAmounts.length === 0 ? (
+                <span className="text-xs text-[#94A3B8] italic">
+                  No plan amounts added yet. Add amounts below.
+                </span>
+              ) : (
+                form.jioAmounts.map((amt) => (
+                  <span
+                    key={amt}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-[#F59E0B]/40 text-xs font-bold font-mono text-[#92400E] shadow-xs"
+                  >
+                    ₹{amt}
+                    <button
+                      type="button"
+                      onClick={() => removeAmount(amt)}
+                      className="text-[#B45309] hover:text-[#DC2626] transition-colors cursor-pointer"
+                      title={`Remove ₹${amt}`}
+                    >
+                      <X size={13} />
+                    </button>
+                  </span>
+                ))
+              )}
+            </div>
+
+            {/* Add amount input */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <input
+                type="text"
+                value={amountInput}
+                onChange={(e) => setAmountInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    addAmounts(amountInput)
+                  }
+                }}
+                placeholder="Enter amount (e.g. 349 or 299, 349, 399)"
+                className="flex-1 min-w-[200px] px-3 py-1.5 text-sm border border-[#FCD34D] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#D97706] font-mono"
+              />
+              <Button
+                type="button"
+                size="sm"
+                leftIcon={<Plus size={14} />}
+                onClick={() => addAmounts(amountInput)}
+              >
+                Add Plan
+              </Button>
+            </div>
+
+            {/* Quick presets */}
+            <div className="flex items-center gap-1.5 flex-wrap pt-1">
+              <span className="text-[11px] text-[#92400E] font-medium">Quick add:</span>
+              {PRESET_JIO_PLANS.map((preset) => {
+                const added = form.jioAmounts.includes(preset)
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    disabled={added}
+                    onClick={() => addAmounts(String(preset))}
+                    className={`px-2 py-0.5 rounded text-[11px] font-mono font-semibold border transition-colors ${
+                      added
+                        ? 'bg-[#FEF3C7] border-[#FCD34D] text-[#B45309] opacity-60 cursor-default'
+                        : 'bg-white border-[#E2E8F0] text-[#475569] hover:border-[#D97706] hover:text-[#92400E] cursor-pointer'
+                    }`}
+                  >
+                    + ₹{preset}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Service OpCode & Operator Matching */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-[#475569] mb-1">
+                RkvRobo Service OpCode
+              </label>
+              <select
+                value={RKVROBO_OPCODES.some((o) => o.value === form.opCode) ? form.opCode : 'CUSTOM'}
+                onChange={(e) => {
+                  if (e.target.value !== 'CUSTOM') {
+                    setForm((p) => ({ ...p, opCode: e.target.value }))
+                  }
+                }}
+                className="w-full text-sm border border-[#E2E8F0] rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+              >
+                {RKVROBO_OPCODES.map((op) => (
+                  <option key={op.value} value={op.value}>
+                    {op.label}
+                  </option>
+                ))}
+                <option value="CUSTOM">Custom OpCode</option>
+              </select>
+              <div className="mt-2 flex items-center gap-2">
+                <span className="text-[11px] text-[#64748B]">Active OpCode:</span>
+                <input
+                  type="text"
+                  value={form.opCode}
+                  onChange={(e) => setForm((p) => ({ ...p, opCode: e.target.value.toUpperCase() }))}
+                  className="w-24 px-2 py-1 text-xs font-mono font-bold border border-[#E2E8F0] rounded bg-[#F8FAFC] uppercase"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#475569] mb-1.5">
+                Match CRM Jio Operators
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { code: 'JIO', label: 'JIO (Prepaid)' },
+                  { code: 'JIO_POST', label: 'JIO_POST (Postpaid)' },
+                ].map((op) => {
+                  const active = form.operatorCodes.includes(op.code)
+                  return (
+                    <button
+                      key={op.code}
+                      type="button"
+                      onClick={() => toggleOperatorCode(op.code)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#DBEAFE] border-[#93C5FD] text-[#1D4ED8]'
+                          : 'bg-white border-[#E2E8F0] text-[#64748B]'
+                      }`}
+                    >
+                      {active ? '✓ ' : ''}
+                      {op.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <label className="mt-3 flex items-center gap-2 text-xs text-[#475569] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={form.fallbackOnFail}
+                  onChange={(e) => setForm((p) => ({ ...p, fallbackOnFail: e.target.checked }))}
+                  className="rounded border-[#CBD5E1] text-[#2563EB]"
+                />
+                Fallback to MRobotics / RealRobo if RkvRobo fails
+              </label>
+            </div>
+          </div>
+
+          {/* Credentials */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-[#E2E8F0]">
+            <Input
+              label="RkvRobo Base URL"
+              value={form.baseUrl}
+              onChange={(e) => setForm((p) => ({ ...p, baseUrl: e.target.value }))}
+              placeholder="https://robo.rkvrobo.in"
+            />
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-medium text-[#475569]">API Token (Bearer)</label>
+                {rkvConfig?.hasApiToken ? (
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#16A34A]">
+                    <ShieldCheck size={11} />
+                    {rkvConfig.maskedToken}
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-semibold text-[#DC2626]">Not configured</span>
+                )}
+              </div>
+              <input
+                type="password"
+                value={form.apiToken}
+                onChange={(e) => setForm((p) => ({ ...p, apiToken: e.target.value }))}
+                placeholder={rkvConfig?.hasApiToken ? 'Leave blank to keep saved token' : 'Paste RkvRobo Bearer token'}
+                autoComplete="new-password"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563EB] font-mono"
+              />
+            </div>
+            <Input
+              label="LoginMobile (Optional)"
+              value={form.loginMobile}
+              onChange={(e) => setForm((p) => ({ ...p, loginMobile: e.target.value.replace(/\D/g, '').slice(0, 10) }))}
+              placeholder="Blank = auto rotation"
+            />
+          </div>
+
+          <div className="pt-3 border-t border-[#E2E8F0] flex items-center justify-between gap-3 flex-wrap">
+            <p className="text-[11px] text-[#64748B]">
+              Token AES-encrypted save hota hai aur API header (<code>Authorization: Bearer</code>) me bheja jata hai.
+            </p>
+            <Button
+              size="sm"
+              leftIcon={<Save size={14} />}
+              loading={saveMutation.isPending}
+              onClick={handleSave}
+            >
+              Save RkvRobo Routing
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
 
 function PerOperatorRoutingCard({ ready }) {
   const queryClient = useQueryClient()
@@ -412,6 +785,8 @@ export default function Settings() {
       ))}
 
      {/* additional implementation */}
+      {isSuperAdmin() && <RkvRoboMyJioRoutingCard ready={ready} />}
+
       <ProviderPriorityCard
         priority={currentValues['recharge.provider.priority']}
         saving={saving['recharge.provider.priority']}
