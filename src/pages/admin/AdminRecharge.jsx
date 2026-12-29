@@ -187,8 +187,8 @@ export default function AdminRecharge() {
                               <RefreshCw size={14} />
                             </button>
                           )}
-                          {/* Sync Status — visible for FAILED/PENDING/PROCESSING txns (MRobotics / RealRobo) */}
-                          {['FAILED', 'PENDING', 'PROCESSING'].includes(txn.status) && txn.usedProvider !== 'rkvrobo' && (
+                          {/* Sync Status — visible for FAILED/PENDING/PROCESSING txns */}
+                          {['FAILED', 'PENDING', 'PROCESSING'].includes(txn.status) && (
                             <button
                               onClick={() => setSyncConfirmModal(txn)}
                               className="p-1.5 rounded hover:bg-[#F0FDF4] text-[#16A34A] transition-colors"
